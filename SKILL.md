@@ -97,15 +97,15 @@ This means:
   and related files. Beyond the built-in Grep, Glob, and Read tools, you have access to these
   CLI tools via Bash:
 
-    - `fd` — fast file finder (use instead of `find`)
-    - `rg` — ripgrep for fast content search
-    - `jq` — query and transform JSON files
-    - `mq` — query and transform markdown files (like jq for markdown)
-    - `yq` — query and transform YAML and INI files
-    - `xmlstarlet` — query and transform XML files
-    - `htmlq` — query HTML files using CSS selectors
-    - `pandoc` — convert between document formats
-    - `textlint` — lint natural language text
+  - `fd` — fast file finder (use instead of `find`)
+  - `rg` — ripgrep for fast content search
+  - `jq` — query and transform JSON files
+  - `mq` — query and transform markdown files (like jq for markdown)
+  - `yq` — query and transform YAML and INI files
+  - `xmlstarlet` — query and transform XML files
+  - `htmlq` — query HTML files using CSS selectors
+  - `pandoc` — convert between document formats
+  - `textlint` — lint natural language text
 
   Use these when they're the right fit. For example, use `jq` to inspect a pyproject.toml's
   dependencies, `htmlq` to extract structure from an HTML report, `mq` to pull frontmatter from
@@ -134,9 +134,10 @@ producing the result they'd get from executing their plan?" Stay on the question
 Maintain a session file that persists the state of the interrogation across conversations. This
 file is the source of truth for what has been discussed, decided, and deferred.
 
-**Location**: `grill-me-sessions/<plan-name>.grill.md` in the current working directory. Ask the
-user for a short plan name at the start of a new session. If a session file already exists, resume
-from where you left off.
+**Location**: `grill-me-sessions/<plan-name>.grill.md` at the root of the current git repository,
+or in the current working directory when not inside a repository. Ask the user for a short plan
+name at the start of a new session. If a session file already exists, resume from where you left
+off.
 
 **Format**:
 
@@ -182,14 +183,36 @@ Update this file after each meaningful exchange — not after every single messa
 topic changes status or a new thread opens. The user should be able to pick up where they left off
 in a future conversation by reading this file.
 
+### Persistence
+
+The transcript belongs in the repo history: commit it to `main`. Stage only the session file —
+never `git add -A` — so the user's work in progress can't ride along in a grill commit. Use a
+commit message like `Grill session: <plan-name> (<status>)`.
+
+- **Local sessions**: commit at wrap-up and whenever the user pauses the session. If the current
+  branch is `main`, commit and push directly. If the user is on another branch, do not switch
+  their checkout — commit the file to `main` through a temporary worktree instead:
+  `git worktree add "$(mktemp -d)" main`, copy the session file in, commit, push, then
+  `git worktree remove` it. If the push is rejected, `git pull --rebase` and retry.
+- **Cloud sessions** (Claude Code on the web): the VM is discarded when the session ends, so an
+  uncommitted file is lost. Commit the session file after every status change, not just at
+  wrap-up. The transcript reaches `main` through the session's normal PR flow; remind the user
+  that it only persists once that PR merges.
+- **No git repository** (e.g. claude.ai chat): the file cannot persist across conversations. Say
+  so when the session starts, and offer the session file as a download at wrap-up.
+
+**Resuming**: if the user asks to resume a session whose file is missing from the checkout, pull
+`main` and check for an unmerged grill session PR before concluding the session is new.
+
 ## Interviewing approach
 
 ### Starting a session
 
 If this is a new session, follow these steps in order:
 
-1. Ask the user for a **short plan name** for the session file (e.g., "db-migration", "ocr-cleanup").
-   Do not pick a name yourself — wait for the user to provide one before creating the session file.
+1. Ask the user for a **short plan name** for the session file (e.g., "db-migration",
+   "ocr-cleanup"). Do not pick a name yourself — wait for the user to provide one before creating
+   the session file.
 2. Ask the user to describe their plan or idea in a few sentences (or extract it from context if
    they already described it when invoking the skill).
 3. From their description, identify the domain (product, software, creative, political, business,
@@ -274,7 +297,8 @@ session file:
 - Make sure every topic has a clear status
 - List any DEFERRED items prominently as open risks
 
-Tell the user the session is complete and point them to the session file.
+Commit and push the final session file (see Persistence), then tell the user the session is
+complete and point them to the session file.
 
 ## Commands the user can give mid-session
 
